@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType><TargetFramework>net10.0</TargetFramework><Nullable>enable</Nullable><ImplicitUsings>enable</ImplicitUsings><AvaloniaUseCompiledBindingsByDefault>false</AvaloniaUseCompiledBindingsByDefault>
+    <AssemblyName>CM-ACR</AssemblyName><Version>0.1.0</Version><AssemblyVersion>0.1.0.0</AssemblyVersion><FileVersion>0.1.0.0</FileVersion><InformationalVersion>0.1.0</InformationalVersion><RootNamespace>CMACR</RootNamespace><ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>..\..\assets\cm-acr.ico</ApplicationIcon>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Avalonia" Version="12.2.2" /><PackageReference Include="Avalonia.Desktop" Version="12.2.2" /><PackageReference Include="Avalonia.Themes.Fluent" Version="12.2.2" /><PackageReference Include="Avalonia.Fonts.Inter" Version="12.2.2" />
+    <PackageReference Include="SharpCompress" Version="0.50.12" />
+  </ItemGroup>
+  <ItemGroup><AvaloniaResource Include="..\..\assets\cm-acr.ico" Link="Assets\cm-acr.ico" /><AvaloniaResource Include="..\..\assets\about-rally.png" Link="Assets\about-rally.png" /><AvaloniaResource Include="..\..\assets\module-rallies.png" Link="Assets\module-rallies.png" /><AvaloniaResource Include="..\..\assets\module-liveries.png" Link="Assets\module-liveries.png" /><AvaloniaResource Include="..\..\assets\module-setups.png" Link="Assets\module-setups.png" /><AvaloniaResource Include="..\..\assets\vehicle-skoda.png" Link="Assets\vehicle-skoda.png" /><AvaloniaResource Include="..\..\assets\vehicle-alpine.png" Link="Assets\vehicle-alpine.png" /><AvaloniaResource Include="..\..\assets\vehicle-audi.png" Link="Assets\vehicle-audi.png" /><AvaloniaResource Include="..\..\assets\vehicle-lancia-stratos.png" Link="Assets\vehicle-lancia-stratos.png" /><AvaloniaResource Include="..\..\assets\vehicle-subaru.png" Link="Assets\vehicle-subaru.png" /></ItemGroup>
+  <ItemGroup><EmbeddedResource Include="Resources\Localization.json" LogicalName="CMACR.Resources.Localization.json" /></ItemGroup>
+</Project>

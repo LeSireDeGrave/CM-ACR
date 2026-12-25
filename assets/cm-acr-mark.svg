@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+ <rect width="128" height="128" rx="25" fill="#151a20"/>
+ <path d="M14 82h100" stroke="#d83936" stroke-width="6"/>
+ <path d="M24 72 43 51h42l20 21-4 12H27z" fill="#e9edf0"/>
+ <path d="m49 56-13 15h28V56zm21 0v15h26L82 56z" fill="#39434c"/>
+ <circle cx="43" cy="84" r="10" fill="#0c1014"/><circle cx="91" cy="84" r="10" fill="#0c1014"/>
+ <path d="M34 31h60" stroke="#d83936" stroke-width="7" stroke-linecap="round"/>
+ <text x="64" y="116" text-anchor="middle" fill="#e9edf0" font-family="Arial,sans-serif" font-size="16" font-weight="700">CM·ACR</text>
+</svg>

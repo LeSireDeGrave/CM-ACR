@@ -1,0 +1,27 @@
+<Application xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" x:Class="CMACR.App" RequestedThemeVariant="Default">
+  <Application.Resources>
+    <ResourceDictionary>
+      <SolidColorBrush x:Key="AppBackgroundBrush" Color="#11151A" />
+      <SolidColorBrush x:Key="AppSidebarBrush" Color="#171B20" />
+      <SolidColorBrush x:Key="AppCardBrush" Color="#1B2026" />
+      <SolidColorBrush x:Key="AppBorderBrush" Color="#30373F" />
+      <SolidColorBrush x:Key="AppTextBrush" Color="#F3F4F5" />
+      <SolidColorBrush x:Key="AppMutedBrush" Color="#A9B2BC" />
+      <SolidColorBrush x:Key="AppAccentBrush" Color="#E3263A" />
+      <SolidColorBrush x:Key="AppAccentTextBrush" Color="#FFFFFF" />
+      <SolidColorBrush x:Key="AppDangerBrush" Color="#D9273F" />
+    </ResourceDictionary>
+  </Application.Resources>
+  <Application.Styles>
+    <FluentTheme />
+    <Style Selector="Window"><Setter Property="Background" Value="{DynamicResource AppBackgroundBrush}"/></Style>
+    <Style Selector="Window TextBlock"><Setter Property="Foreground" Value="{DynamicResource AppTextBrush}"/></Style>
+    <Style Selector="Button.accent"><Setter Property="Background" Value="{DynamicResource AppAccentBrush}"/><Setter Property="Foreground" Value="{DynamicResource AppAccentTextBrush}"/><Setter Property="FontWeight" Value="Bold"/><Setter Property="CornerRadius" Value="8"/></Style>
+    <Style Selector="Button.danger"><Setter Property="Background" Value="{DynamicResource AppDangerBrush}"/><Setter Property="Foreground" Value="#FFFFFF"/><Setter Property="FontWeight" Value="Bold"/><Setter Property="CornerRadius" Value="8"/></Style>
+    <Style Selector="Border.dialog-surface"><Setter Property="Background" Value="{DynamicResource AppCardBrush}"/><Setter Property="BorderBrush" Value="{DynamicResource AppBorderBrush}"/><Setter Property="BorderThickness" Value="1"/><Setter Property="CornerRadius" Value="14"/></Style>
+    <Style Selector="TextBlock"><Setter Property="FontFamily" Value="Inter, Segoe UI, Microsoft YaHei UI, Yu Gothic UI, Malgun Gothic" /></Style>
+    <Style Selector="Button"><Setter Property="FontFamily" Value="Inter, Segoe UI, Microsoft YaHei UI, Yu Gothic UI, Malgun Gothic" /></Style>
+    <Style Selector="TextBox"><Setter Property="FontFamily" Value="Inter, Segoe UI, Microsoft YaHei UI, Yu Gothic UI, Malgun Gothic" /></Style>
+    <Style Selector="ComboBox"><Setter Property="FontFamily" Value="Inter, Segoe UI, Microsoft YaHei UI, Yu Gothic UI, Malgun Gothic" /></Style>
+  </Application.Styles>
+</Application>

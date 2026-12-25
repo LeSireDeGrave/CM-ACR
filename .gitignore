@@ -1,0 +1,43 @@
+# IDE state and local developer settings
+.vs/
+.idea/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+.env
+.env.*
+
+# Build, publish and test output
+**/bin/
+**/obj/
+artifacts/
+publish/
+TestResults/
+coverage/
+
+# Logs, temporary files and crash dumps
+*.log
+*.tmp
+*.bak
+*.dmp
+*.stackdump
+*.sav
+
+# Downloaded mod packages and Unreal stage payloads
+*.rar
+*.7z
+*.zip
+*.pak
+*.ucas
+*.utoc
+
+# Local game data and user-owned content
+ACR-Disabled-Mods/
+**/ACR-Disabled-Mods/
+**/sauvegardes-acr/
+**/acr-saves/
+**/setups-personnels/
+**/liveries-personnelles/
+**/archives-mods/
+**/content-library/
