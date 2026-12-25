@@ -15,6 +15,9 @@ artifacts/
 publish/
 TestResults/
 coverage/
+tools/InnoSetup/
+tools/innosetup*.exe
+tools/inno-install.log
 
 # Logs, temporary files and crash dumps
 *.log

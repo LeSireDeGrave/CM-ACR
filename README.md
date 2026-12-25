@@ -1,101 +1,120 @@
+<div align="center">
+
 # CM-ACR
 
-**Content Manager for Assetto Corsa Rally** · logiciel communautaire indépendant et non officiel  
-Conçu par Pilote X (N° 68), avec l'aide de l'IA · ChatGPT
+**Content Manager for Assetto Corsa Rally** · **V1.0.0**
 
-CM-ACR est une application Windows x64 locale pour organiser du contenu Assetto Corsa Rally. L'application fonctionne hors ligne pour la gestion de la bibliothèque. Son module prioritaire est **Rallyes & Spéciales**.
+### Déposer. Installer. Rouler.
 
-## Fonctionnalités disponibles
+[![Version](https://img.shields.io/badge/version-1.0.0-e3263b)](https://github.com/LeSireDeGrave/CM-ACR/releases/latest)
+[![Windows](https://img.shields.io/badge/Windows-11%20x64-0078D4)](#installation)
+[![Licence MIT](https://img.shields.io/badge/licence-MIT-20a66a)](LICENSE)
+[![Discord](https://img.shields.io/badge/Discord-Communauté-5865F2?logo=discord&logoColor=white)](https://discord.gg/Y4zg9tPHQ)
 
-- Détection de l'installation d'Assetto Corsa Rally, avec sélection manuelle du dossier du jeu.
-- Import et catalogue persistant d'archives de Stage Mods qualifiées, avec nom de spéciale, dates, empreintes, favoris et état d'installation vérifié.
-- Installation et réinstallation d'une spéciale depuis la copie conservée par CM-ACR, activation/désactivation et désinstallation du jeu en conservant la bibliothèque CM-ACR.
-- Détection de doublons, conflits de fichiers et changements externes avant les actions sur les mods. Les scripts et installateurs contenus dans les archives ne sont pas exécutés.
-- Inventaire en lecture seule des voitures et livrées présentes dans ACR.
-- Import local d'exports JSON de setups, classement par véhicule, consultation des paramètres décodés, comparaison, favoris et export JSON. Le catalogue ne prétend pas qu'un setup importé est installé dans ACR.
-- Trois thèmes (Système, Clair et Sport), neuf langues hors ligne, et accès aux dossiers réels du jeu et des bibliothèques CM-ACR.
+**Pilote X — N° 68** · Développé avec l'aide de l'IA · ChatGPT
+
+Logiciel libre, gratuit, local et communautaire. Indépendant et non officiel.
+
+[Télécharger CM-ACR V1.0.0](https://github.com/LeSireDeGrave/CM-ACR/releases/latest/download/CM-ACR-Setup-v1.0.0-win-x64.exe) · [Signaler un problème](https://github.com/LeSireDeGrave/CM-ACR/issues) · [Discord](https://discord.gg/Y4zg9tPHQ)
+
+</div>
+
+## Présentation
+
+CM-ACR aide à organiser les rallyes, spéciales, livrées et setups d'Assetto Corsa Rally depuis une bibliothèque locale persistante. L'interface propose trois thèmes et neuf langues. La gestion des rallyes et spéciales est le module principal.
+
+> Les captures d'écran réelles ne sont pas incluses dans ce dépôt : aucun fichier de capture exploitable n'était disponible pendant la préparation de la publication. Aucune maquette n'est présentée comme une capture de l'application.
+
+## Fonctionnalités
+
+### Rallyes & spéciales
+
+- Import de plusieurs archives ZIP, RAR, 7z et dossiers décompressés.
+- Analyse de la structure interne et des triplets Unreal avant de qualifier un paquet.
+- Bibliothèque locale persistante, vignettes, favoris et dates.
+- Installation, réinstallation, activation, désactivation et désinstallation des paquets qualifiés.
+- Contrôle des doublons, conflits de fichiers et modifications effectuées hors de CM-ACR.
+- Les installateurs et scripts contenus dans les archives ne sont jamais lancés automatiquement.
+
+### Atelier des livrées
+
+- Collections organisées par véhicule.
+- Import depuis l'atelier, Mon garage ou une fiche véhicule, y compris par glisser-déposer.
+- Bibliothèque persistante, installation, réinstallation et retrait des livrées personnalisées gérées.
+- Détection de compatibilité et accès direct aux dossiers du jeu et de CM-ACR.
+
+### Atelier mécanique
+
+- Collections par voiture et import des exports JSON avec vérification du véhicule.
+- Consultation des setups personnels détectés dans ACR en lecture seule.
+- Affichage des propriétés décodées, favoris, comparaison lorsque les valeurs sont disponibles, export et carnet d'essais.
+- Détection des doublons de catalogue sans écrire dans les sauvegardes ACR.
+
+### Mon garage et interface
+
+- Vignettes des véhicules détectés et accès à leurs collections.
+- Import direct de livrées et setups depuis le véhicule sélectionné.
+- Thèmes Système, Clair et Sport; français, anglais, allemand, danois, italien, espagnol, chinois simplifié, japonais et coréen.
+- Navigation contextuelle, sélecteur Globe et liens vers les emplacements réels.
+
+## Installation
+
+Téléchargez `CM-ACR-Setup-v1.0.0-win-x64.exe` depuis la [Release V1.0.0](https://github.com/LeSireDeGrave/CM-ACR/releases/latest). L'installation se fait par utilisateur sous `%LOCALAPPDATA%\Programs\CM-ACR`, avec un raccourci du menu Démarrer et une option facultative pour le Bureau. L'installateur embarque l'application et son runtime .NET; aucune installation manuelle du runtime n'est requise.
+
+La désinstallation de CM-ACR retire les fichiers de l'application et ses raccourcis. Elle ne supprime pas la bibliothèque, le catalogue, les préférences, les setups ou autres contenus utilisateur et ne modifie pas l'installation d'Assetto Corsa Rally.
 
 ## Limites connues
 
-- La compatibilité des archives de spéciales est déterminée par leur structure interne, pas uniquement leur extension. Les triplets Unreal PAK/UCAS/UTOC et dépendances ne sont acceptés que lorsque leur rôle est qualifié. Les résultats des archives réelles examinées sont dans [la qualification des archives](docs/stage-archive-qualification.md), et le cas de référence Plaine des Vosges 2026 dans [sa fiche dédiée](docs/stage-reference-pdv2026.md).
-- ZIP, RAR, 7z et dossiers peuvent être examinés, mais une extension prise en charge par le sélecteur ne garantit pas que le contenu soit installable. Certaines structures multi-spéciales, dépendances communes ou archives contenant des outils/scripts restent ambiguës et sont refusées à l'installation.
-- Les livrées sont actuellement recensées en lecture seule. L'installation, l'activation et la désinstallation automatisées des livrées ne sont pas qualifiées.
-- Les setups personnels repérés dans la sauvegarde ACR sont consultés en lecture seule. L'écriture, la restauration et la suppression individuelles dans les sauvegardes réelles restent désactivées tant que le format et la procédure n'ont pas été qualifiés sur des copies isolées. Les réglages d'origine ne sont pas encore identifiés de manière fiable.
-- Les paramètres dont le format binaire n'est pas décodé ne sont pas présentés comme des valeurs comparables.
+- L'acceptation d'une extension ZIP, RAR ou 7z ne garantit pas que le contenu puisse être installé. Les archives sont évaluées d'après leur structure réelle; les dépendances partagées et certains triplets Unreal restent à qualifier.
+- Les mods non qualifiés ne sont pas installés automatiquement. Suivez les instructions de leur auteur pour une installation manuelle. Semetin, Tossa Sant Feliu et Créqui font partie des structures encore non qualifiées.
+- Les setups personnels ACR sont en lecture seule lorsque leurs paramètres binaires ne sont pas décodés. CM-ACR n'écrit pas dans les sauvegardes ACR; les réglages d'origine ne sont pas encore identifiés de manière fiable.
+- Une comparaison des valeurs est proposée seulement lorsque les paramètres nécessaires sont effectivement décodés.
 
-## Données locales et protection
+## Bibliothèque et confidentialité
 
-Les préférences et catalogues CM-ACR sont stockés sous `%LOCALAPPDATA%\CM-ACR`. Par défaut, les copies de bibliothèque se trouvent sous `%LOCALAPPDATA%\CM-ACR\Library`. Les originaux des utilisateurs ne sont pas déplacés. CM-ACR ne modifie pas les sauvegardes ACR pendant la découverte ou la consultation en lecture seule.
+CM-ACR fonctionne localement et ne requiert pas de compte. Les préférences et catalogues sont sous `%LOCALAPPDATA%\CM-ACR`; l'emplacement de la bibliothèque de contenu est configurable. La découverte et la consultation des setups ne modifient pas les sauvegardes du jeu.
 
-Les fichiers compilés, journaux, archives de mods, contenus personnels et sauvegardes de jeu ne font pas partie des sources à publier. Voir [.gitignore](.gitignore).
-
-## Documentation technique
+## Documentation
 
 - [Étude du format des setups](docs/setup-format-study.md)
 - [Qualification des archives de spéciales](docs/stage-archive-qualification.md)
-- [Qualification de Plaine des Vosges 2026](docs/stage-reference-pdv2026.md)
+- [Référence Plaine des Vosges 2026](docs/stage-reference-pdv2026.md)
+- [Notices des composants tiers](docs/third-party-notices.md)
+- [Provenance des illustrations](docs/artwork-provenance.md)
+- [Contrôle de sécurité des dépendances](docs/dependency-audit-v1.0.0.md)
+- [Script Inno Setup](installer/CM-ACR.iss)
 
-Les captures `docs/screenshots/` n'étaient pas présentes dans le dossier de travail au moment de préparer ce checkpoint; aucune image illustrative n'est présentée comme une capture réelle.
+## Communauté et assistance
 
-## Démarrage en développement
+[Rejoindre le Discord officiel — Le Sire de Grave · Software Studio](https://discord.gg/Y4zg9tPHQ) pour obtenir de l'aide, signaler des problèmes, proposer des améliorations et suivre les actualités des logiciels.
 
-- Projet : `src/CMACR/CMACR.csproj`
-- Solution : `CM-ACR.slnx`
-- Lancement : `dotnet run --project src/CMACR`
-- Cible : Windows x64, .NET 10, Avalonia 12
+## Licence et crédits
 
-## Licence
-
-CM-ACR est distribué sous licence MIT. Voir [LICENSE](LICENSE). Assetto Corsa Rally et ses marques appartiennent à leurs ayants droit. CM-ACR est un projet communautaire indépendant et non officiel.
+Le code CM-ACR est sous licence MIT; voir [LICENSE](LICENSE). Les composants tiers sont indiqués dans [les notices](docs/third-party-notices.md). Les fichiers graphiques de `assets/` ont des conditions de redistribution distinctes qui ne sont pas documentées dans le dépôt. Assetto Corsa Rally et ses marques appartiennent à leurs ayants droit. CM-ACR est un logiciel communautaire indépendant et non officiel.
 
 ---
 
-# CM-ACR (English)
+## English
 
-**Content Manager for Assetto Corsa Rally** · independent, unofficial community software  
-Created by Pilote X (No. 68), with help from AI · ChatGPT
+**Content Manager for Assetto Corsa Rally** · **V1.0.0**
 
-CM-ACR is a local Windows x64 application for organising Assetto Corsa Rally content. Library management works offline. **Rallies & Stages** is the primary module.
+### Drop. Install. Drive.
 
-## Available features
+CM-ACR is a free, local content library manager for Assetto Corsa Rally. It is independent, unofficial community software by Pilote X (No. 68), developed with help from AI · ChatGPT. It works without a mandatory account and provides three themes and nine offline languages.
 
-- Assetto Corsa Rally installation discovery, with manual game-folder selection.
-- Persistent catalogue and import of qualified Stage Mod archives, including stage name, dates, file hashes, favourites and verified installation state.
-- Install or reinstall a stage from the copy retained by CM-ACR, enable/disable it, and uninstall it from the game while keeping it in the CM-ACR library.
-- Detection of duplicate files, conflicts and external changes before mod operations. Installers and scripts inside archives are never executed.
-- Read-only inventory of cars and liveries found in ACR.
-- Import of setup-export JSON files, organisation by car, viewing decoded parameters, comparison, favourites and JSON export. An imported catalogue entry is not reported as installed in ACR.
-- System, Light and Sport themes, nine offline languages, and shortcuts to the actual game and CM-ACR library folders.
+### Features
 
-## Known limitations
+- **Rallies & Stages:** multi-file ZIP, RAR, 7z and extracted-folder import; internal package analysis; persistent library; install, reinstall, enable, disable and uninstall qualified stage packages; duplicate and conflict detection.
+- **Liveries:** per-car collections, import from the garage or a vehicle page, compatibility checks, persistent library, install and removal of managed custom liveries.
+- **Setups:** per-car collections, setup JSON import, read-only discovery of personal ACR setups, decoded parameter display, favourites, comparison when values are available, JSON export and driver notebook.
+- **Garage and interface:** detected vehicle cards, contextual navigation, direct folder access, System, Light and Sport themes, and nine languages.
 
-- Stage archive compatibility is based on internal structure, not the file extension alone. Unreal PAK/UCAS/UTOC triplets and dependencies are accepted only when their role is qualified. Findings from inspected real archives are documented in the [stage archive qualification](docs/stage-archive-qualification.md); the Plaine des Vosges 2026 reference case is described [here](docs/stage-reference-pdv2026.md).
-- ZIP, RAR, 7z and extracted folders can be inspected, but a file picker accepting an extension does not mean every archive can be installed. Ambiguous multi-stage layouts, shared dependencies and archives containing tools or scripts are refused for installation.
-- Liveries are currently inventoried read-only. Automated livery installation, activation and removal have not been qualified.
-- Personal setups found in the ACR save are read-only. Writing, restoring or individually removing setups from real saves remains disabled until the format and procedure have been qualified on isolated copies. Original game setups have not yet been reliably identified.
-- Values from undecoded binary parameters are not presented as comparable setup values.
+Archive extensions alone do not guarantee compatibility. Unqualified mods require manual installation following their authors' instructions. Personal setups found in ACR saves remain read-only when their binary parameters have not been decoded; CM-ACR does not write to ACR save files. Original setups are not yet reliably identified.
 
-## Local data and safety
+### Download and support
 
-CM-ACR preferences and catalogues are stored under `%LOCALAPPDATA%\CM-ACR`. The default library copy location is `%LOCALAPPDATA%\CM-ACR\Library`. User originals are not moved. ACR save files are not modified during discovery or read-only inspection.
+Download the Windows 11 x64 installer from [GitHub Releases](https://github.com/LeSireDeGrave/CM-ACR/releases/latest). It includes the .NET runtime. The per-user installer uses `%LOCALAPPDATA%\Programs\CM-ACR`; uninstalling the app preserves the CM-ACR library, catalogue, preferences and game content.
 
-Build outputs, logs, mod archives, personal content and game saves are excluded from source publication. See [.gitignore](.gitignore).
+[Join the official Le Sire de Grave - Software Studio Discord](https://discord.gg/Y4zg9tPHQ) for support, bug reports, feature suggestions and software updates.
 
-## Technical documentation
-
-- [Setup format study](docs/setup-format-study.md)
-- [Stage archive qualification](docs/stage-archive-qualification.md)
-- [Plaine des Vosges 2026 qualification](docs/stage-reference-pdv2026.md)
-
-No `docs/screenshots/` captures were present in the working folder when this checkpoint was prepared; no illustrative image is labelled as a real screenshot.
-
-## Development
-
-- Project: `src/CMACR/CMACR.csproj`
-- Solution: `CM-ACR.slnx`
-- Run: `dotnet run --project src/CMACR`
-- Target: Windows x64, .NET 10, Avalonia 12
-
-## Licence
-
-CM-ACR is distributed under the MIT License. See [LICENSE](LICENSE). Assetto Corsa Rally and its trademarks belong to their respective owners. CM-ACR is an independent, unofficial community project.
+CM-ACR source code is licensed under the [MIT License](LICENSE). See [third-party notices](docs/third-party-notices.md) and the [technical documentation](docs/).

@@ -19,6 +19,34 @@ public static class StageLibraryService
         try { return File.Exists(CatalogPath) ? JsonSerializer.Deserialize<List<StagePackage>>(File.ReadAllText(CatalogPath)) ?? [] : []; }
         catch { return []; }
     }
+    public static List<StagePackage> RemoveUnsupportedFromCatalog()
+    {
+        var packages = Load();
+        var unsupported = packages.Where(package => !package.IsInstallable).ToArray();
+        if (unsupported.Length == 0) return packages;
+        foreach (var package in unsupported) RemoveOwnedArchiveCopy(package);
+        var retained = packages.Where(package => package.IsInstallable).ToList();
+        Save(retained);
+        return retained;
+    }
+    static void RemoveOwnedArchiveCopy(StagePackage package)
+    {
+        try
+        {
+            if (string.IsNullOrWhiteSpace(package.OriginalPath) || string.IsNullOrWhiteSpace(package.ArchivePath)) return;
+            var archive = Path.GetFullPath(package.ArchivePath);
+            var original = Path.GetFullPath(package.OriginalPath);
+            if (archive.Equals(original, StringComparison.OrdinalIgnoreCase)) return;
+            var safeId = string.Concat(package.Id.Select(c => Path.GetInvalidFileNameChars().Contains(c) ? '_' : c));
+            var ownedFolder = Path.GetFullPath(Path.Combine(Root, "Rallies", safeId));
+            var parent = Path.GetDirectoryName(archive);
+            if (parent is null || !parent.Equals(ownedFolder, StringComparison.OrdinalIgnoreCase)) return;
+            if (!File.Exists(archive) || (File.GetAttributes(archive) & FileAttributes.ReparsePoint) != 0) return;
+            File.Delete(archive);
+            if (Directory.Exists(ownedFolder) && !Directory.EnumerateFileSystemEntries(ownedFolder).Any()) Directory.Delete(ownedFolder);
+        }
+        catch { }
+    }
     public static void Save(IEnumerable<StagePackage> packages)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(CatalogPath)!);
@@ -141,7 +169,7 @@ public static class StageLibraryService
         package.ArchivePath = target;
         if (existing is not null)
         {
-            package.DateAdded = existing.DateAdded; package.DateInstalled = existing.DateInstalled;
+            package.DateAdded = existing.DateAdded; package.DateInstalled = existing.DateInstalled; package.LastInstalled = existing.LastInstalled;
             package.IsFavorite = existing.IsFavorite; package.ThumbnailPath = existing.ThumbnailPath;
             package.State = existing.State;
             package.InstallDirectory = existing.InstallDirectory; package.DisabledDirectory = existing.DisabledDirectory;
@@ -149,6 +177,7 @@ public static class StageLibraryService
     }
     public static async Task RefreshStateAsync(StagePackage package, string? modsRoot, CancellationToken token = default)
     {
+        if (!package.IsInstallable) { package.State = "À qualifier"; return; }
         if (string.IsNullOrWhiteSpace(modsRoot) || !Directory.Exists(modsRoot)) { package.State = "État non vérifié · dossier du jeu introuvable"; return; }
         var enumeration = new EnumerationOptions { RecurseSubdirectories = true, AttributesToSkip = FileAttributes.ReparsePoint | FileAttributes.Hidden | FileAttributes.System, IgnoreInaccessible = true, ReturnSpecialDirectories = false };
         var all = Directory.EnumerateFiles(modsRoot, "*", enumeration).Where(p => !p.Contains(".cmacr-staging-", StringComparison.OrdinalIgnoreCase)).ToArray();
@@ -177,6 +206,7 @@ public static class StageLibraryService
         if (package.StageFiles.All(f => found[f].Count == 0 && disabled[f].Count == 0))
         {
             package.State = "Non installé";
+            package.DateInstalled = null;
             return;
         }
         if (stageDisabled && sharedAvailable)
@@ -192,8 +222,10 @@ public static class StageLibraryService
             package.DisabledDirectory = null;
             package.State = "Installé";
             if (package.DateInstalled is null) package.DateInstalled = package.Files.SelectMany(f => found[f]).Select(File.GetCreationTime).Min();
+            package.LastInstalled ??= package.DateInstalled;
             return;
         }
         package.State = "Fichiers manquants";
+        package.DateInstalled = null;
     }
 }

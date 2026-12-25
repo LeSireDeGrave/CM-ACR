@@ -101,11 +101,11 @@ public static class StageArchiveAnalyzer
 
     static StagePackage BuildPackage(string sourcePath, IReadOnlyList<Payload> payloads, Func<string, string?> readText, string? rootName)
     {
-        if (payloads.Count == 0) throw new InvalidDataException("Aucun fichier de mod Unreal de spéciale reconnu dans l’archive.");
+        if (payloads.Count == 0) return Unqualified(sourcePath, payloads, rootName, "not-stage");
         var groups = payloads.GroupBy(x => x.ArchivePath[..x.ArchivePath.LastIndexOf('.')], StringComparer.OrdinalIgnoreCase).ToArray();
         foreach (var group in groups)
             if (group.Count() != 3 || !UnrealExtensions.SetEquals(group.Select(x => x.Extension)))
-                throw new InvalidDataException("Les fichiers PAK/UCAS/UTOC ne forment pas des triplets complets et sans doublon.");
+                return Unqualified(sourcePath, payloads, rootName, "incomplete");
 
         var stageGroups = groups.Where(g =>
         {
@@ -114,25 +114,25 @@ public static class StageArchiveAnalyzer
             return stem.StartsWith("zz_acrmg_s_", StringComparison.OrdinalIgnoreCase) || stem.StartsWith("acrb_s_", StringComparison.OrdinalIgnoreCase);
         }).ToArray();
         if (stageGroups.Length == 0)
-            throw new InvalidDataException("Aucun triplet de spéciale ACR reconnu. Les fichiers trouvés peuvent être un installateur ou des ressources de menu; ils n’ont pas été importés.");
+            return Unqualified(sourcePath, payloads, rootName, "role");
 
         var extras = groups.Except(stageGroups).ToArray();
         foreach (var group in extras)
         {
             var stem = Path.GetFileNameWithoutExtension(group.First().TargetName);
             var allowed = stem.StartsWith("zz_acrmg_registry_", StringComparison.OrdinalIgnoreCase) || stem.StartsWith("pakchunk99-", StringComparison.OrdinalIgnoreCase);
-            if (!allowed) throw new InvalidDataException("L’archive contient des paquets Unreal additionnels dont le rôle n’est pas qualifié. Aucun paquet n’a été importé.");
+            if (!allowed) return Unqualified(sourcePath, payloads, rootName, "dependencies");
         }
 
         var selectedGroups = stageGroups.Concat(extras).ToArray();
         var selected = selectedGroups.SelectMany(x => x).ToArray();
         if (selected.Select(x => x.TargetName).Distinct(StringComparer.OrdinalIgnoreCase).Count() != selected.Length)
-            throw new InvalidDataException("Plusieurs fichiers visent le même nom dans ~mods; le paquet est ambigu et n’a pas été importé.");
+            return Unqualified(sourcePath, payloads, rootName, "conflict");
 
         var stageIds = stageGroups.Select(g => IdFromStage(g.First().TargetName)).Distinct(StringComparer.OrdinalIgnoreCase).Order(StringComparer.OrdinalIgnoreCase).ToArray();
         var stagePayloads = stageGroups.SelectMany(g => g).ToHashSet();
         var stageId = stageIds.Length == 1 ? stageIds[0] : "bundle_" + Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(string.Join("|", stageIds))))[..16].ToLowerInvariant();
-        var root = rootName ?? Path.GetFileName(Path.GetDirectoryName(sourcePath)) ?? Path.GetFileNameWithoutExtension(sourcePath);
+        var root = rootName ?? Path.GetFileNameWithoutExtension(sourcePath);
         var creditsItem = FindCredits(sourcePath);
         var credits = creditsItem is null ? null : readText(creditsItem);
         var stageLabels = stageIds.Select(id => id.Replace("zz_acrmg_s_", "", StringComparison.OrdinalIgnoreCase).Replace("acrb_s_", "", StringComparison.OrdinalIgnoreCase).Replace('_', ' ')).ToArray();
@@ -150,6 +150,16 @@ public static class StageArchiveAnalyzer
         }
         var files = selected.Select(x => new StageFile(x.TargetName, x.Size, x.ArchivePath, !stagePayloads.Contains(x), x.Hash)).ToArray();
         return new() { Id = stageId, Name = display, ArchivePath = Path.GetFullPath(sourcePath), OriginalPath = Path.GetFullPath(sourcePath), ArchiveRoot = root, Files = files, Credits = credits, Version = version, LastUpdated = File.GetLastWriteTime(sourcePath) };
+    }
+
+    static StagePackage Unqualified(string sourcePath, IReadOnlyList<Payload> payloads, string? rootName, string reasonCode)
+    {
+        var root = rootName ?? Path.GetFileNameWithoutExtension(sourcePath);
+        string identity;
+        if (payloads.Count == 0) { using var stream = File.OpenRead(sourcePath); identity = Convert.ToHexString(SHA256.HashData(stream)); }
+        else identity = string.Join("|", payloads.Select(x => $"{x.TargetName}:{x.Size}:{x.Hash}").Order(StringComparer.OrdinalIgnoreCase));
+        var id = "unqualified_" + Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(identity)))[..16].ToLowerInvariant();
+        return new StagePackage { Id = id, Name = root, ArchivePath = Path.GetFullPath(sourcePath), OriginalPath = Path.GetFullPath(sourcePath), ArchiveRoot = root, Files = [], UnqualifiedFiles = payloads.Select(x => x.TargetName).Distinct(StringComparer.OrdinalIgnoreCase).ToArray(), Compatibility = "À qualifier", QualificationCode = reasonCode, State = "À qualifier", LastUpdated = File.GetLastWriteTime(sourcePath) };
     }
 
     static string? FindCredits(string path)

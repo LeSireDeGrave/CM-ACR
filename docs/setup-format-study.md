@@ -2,17 +2,17 @@
 
 ## Périmètre et intégrité
 
-Le fichier de sauvegarde ACR a été étudié sur une copie isolée. Les chemins locaux, empreintes et données d’inventaire personnels ne sont pas publiés. L’original n’a pas été modifié.
+Le fichier de sauvegarde ACR actuellement détecté a été copié dans un fichier temporaire isolé avant analyse. L’original n’a pas été modifié. La copie analysée mesurait 146 175 octets et son SHA-256 était `46B7ADE244D1FFFE343077C15B3EA986E658191D8BDE9B737D5DF1C4515D1DC2`.
 
-La copie porte une enveloppe GVAS et contient le marqueur `CarSetupsSaveGameData`. Un parseur de contrôle en lecture seule décode les FString et les tableaux connus, puis arrive exactement à la limite du bloc annoncée. Le résultat confirme qu’un inventaire des enregistrements personnels est possible sans publier leur nombre, leurs noms ou leur répartition par véhicule.
+La copie porte une enveloppe GVAS et contient le marqueur `CarSetupsSaveGameData`. L’analyse de lecture seule a trouvé 39 séquences candidates de métadonnées (version, identifiant de voiture et champs voisins) et le lecteur actuel en affiche 39. Ce résultat décrit le heuristique utilisé; il ne constitue pas une validation complète des limites ni de la structure de chaque record.
 
-Cette correspondance structurelle qualifie la lecture d’inspection pour cet exemplaire. Elle ne qualifie pas encore l’écriture, les migrations entre versions ACR, les doublons, les identifiants stables, ni le comportement lorsque le jeu est ouvert. CM-ACR ne modifie donc pas ce fichier et ne marque aucun setup catalogué comme installé.
+La lecture qualifie uniquement le recensement des métadonnées pour cet exemplaire. Elle ne décode pas les paramètres binaires et ne valide pas les longueurs de tous les blocs, les migrations, les identifiants durables ou le comportement pendant une écriture du jeu. CM-ACR synchronise donc la liste au démarrage et après les changements de fichier, sans écrire dans la sauvegarde et sans marquer les setups comme installés par CM-ACR.
 
 ## Export JSON fourni
 
 Un export JSON fourni pour l’analyse contient `ExportVersion`, `ExportedBy`, `ExportedAt`, `SourceGame` et un tableau `Setups`. Son chemin, le nom du setup, l’auteur, la voiture et les valeurs personnelles ne sont pas publiés. `TemplateDataBase64` contient les données de réglage sérialisées. `SetupHash` n’est pas le SHA-256 direct des octets décodés : CM-ACR ne le traite donc pas comme une empreinte de fichier.
 
-CM-ACR accepte les exports JSON reconnus, conserve une copie locale du JSON original dans la bibliothèque Setups, permet de consulter et comparer les propriétés, d’exporter une entrée JSON et de retirer une entrée du catalogue. Le statut ACR reste « non vérifié ». Ces opérations ne touchent pas aux sauvegardes du jeu.
+CM-ACR accepte les exports JSON reconnus avec ou sans BOM UTF-8, conserve la copie source et chaque record JSON brut, y compris `TemplateDataBase64`, `SetupHash` et les propriétés inconnues. L’export individuel conserve aussi les métadonnées inconnues de la racine et le payload du record sans recalculer le hash. La vue est organisée par véhicule; l’import depuis une collection de véhicule refuse tout record dont `CarName` ne correspond pas. Les annotations du carnet pilote et les favoris sont enregistrés séparément dans les données de CM-ACR. Le statut ACR reste « non vérifié ».
 
 ## Outils communautaires examinés
 
@@ -28,6 +28,8 @@ CM-ACR lit l’enveloppe GVAS et recense les entrées dont les marqueurs de vers
 
 Ce lecteur n’est pas un parseur qualifié des paramètres complets. La consultation précise des valeurs, la comparaison des paramètres, l’export JSON compatible, la duplication d’un enregistrement ACR et la restauration dans le jeu restent bloqués pour ces entrées. Les JSON importés dans CM-ACR conservent leurs fonctions existantes de consultation, comparaison et export. Aucune écriture n’est effectuée sur `CarSetupsDataSaveSlot.sav`.
 
-Les réglages d’origine ne sont pas présents comme enregistrements identifiés dans ce fichier de sauvegarde. Les ressources d’installation ACR observées sont des archives Unreal; leur extraction et leur association aux surfaces et spéciales n’ont pas été qualifiées dans cette intervention. CM-ACR n’affiche donc aucun réglage d’origine fictif.
+Les réglages d’origine ne sont pas présents comme enregistrements identifiés dans ce fichier de sauvegarde. Les ressources d’installation ACR observées sont des archives Unreal; leur extraction et leur association aux surfaces et spéciales n’ont pas été qualifiées dans cette intervention. CM-ACR n’affiche donc aucun réglage d’origine fictif. La comparaison de valeurs est disponible seulement entre JSON importés dont `Properties` est décodé; une comparaison impliquant un setup personnel ACR affiche les métadonnées uniquement.
+
+L’Atelier mécanique propose une grille de véhicules, une collection par véhicule, des filtres par surface, rallye, spéciale et origine, ainsi qu’un carnet pilote local (état, note, chrono saisi, conditions et commentaires). Les écritures, duplications, renommages, suppressions et restaurations individuelles dans la sauvegarde ACR restent désactivés tant qu’un parseur complet et un remplacement transactionnel n’ont pas été qualifiés sur copies isolées.
 
 Les boutons d’accès dossiers ouvrent les emplacements du jeu (spéciales, livrées ou sauvegardes) et les répertoires `Rallies`, `Liveries` ou `Setups` de la bibliothèque CM-ACR. Ils ne modifient pas les fichiers du jeu.

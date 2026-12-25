@@ -20,6 +20,7 @@ public sealed class StagePackage
         "Fichiers manquants" => LocalizationService.Get("state.missing"),
         "Opération en cours…" => LocalizationService.Get("state.running"),
         "Dossier du jeu requis" => LocalizationService.Get("state.gamefolder"),
+        _ when State.StartsWith("À qualifier", StringComparison.OrdinalIgnoreCase) => LocalizationService.Get("stage.qualification.state"),
         _ when State.StartsWith("Incompatible", StringComparison.OrdinalIgnoreCase) => LocalizationService.Get("state.incompatible"),
         _ when State.StartsWith("Doublon", StringComparison.OrdinalIgnoreCase) => LocalizationService.Get("state.duplicate"),
         _ when State.StartsWith("État non vérifié", StringComparison.OrdinalIgnoreCase) => LocalizationService.Get("state.unverified"),
@@ -27,6 +28,7 @@ public sealed class StagePackage
     };
     public DateTime DateAdded { get; set; } = DateTime.Now;
     public DateTime? DateInstalled { get; set; }
+    public DateTime? LastInstalled { get; set; }
     public DateTime? LastUpdated { get; set; }
     public string? Version { get; set; }
     public bool IsFavorite { get; set; }
@@ -34,13 +36,21 @@ public sealed class StagePackage
     public string? InstallDirectory { get; set; }
     public string? DisabledDirectory { get; set; }
     public string? CatalogWarning { get; set; }
+    public string Compatibility { get; set; } = "Compatible";
+    public string QualificationCode { get; set; } = "ambiguous";
+    public IReadOnlyList<string> UnqualifiedFiles { get; set; } = [];
+    [JsonIgnore] public bool IsInstallable => Compatibility == "Compatible" && Files is { Count: > 0 };
+    [JsonIgnore] public string QualificationLabel => LocalizationService.Get("stage.qualification.files", UnqualifiedFiles.Count);
+    [JsonIgnore] public string DisplayWarning => Compatibility == "À qualifier" ? LocalizationService.Get("stage.qualification." + QualificationCode) : CatalogWarning ?? "";
+    [JsonIgnore] public bool HasDisplayWarning => !string.IsNullOrWhiteSpace(DisplayWarning);
     [JsonIgnore] public string AddedLabel => LocalizationService.Get("stage.added", DateAdded);
     [JsonIgnore] public string InstalledLabel => DateInstalled is null ? LocalizationService.Get("stage.install.none") : LocalizationService.Get("stage.installed.label", DateInstalled);
+    [JsonIgnore] public string LastInstalledLabel => LastInstalled is null ? LocalizationService.Get("stage.lastinstall.none") : LocalizationService.Get("stage.lastinstalled", LastInstalled);
     [JsonIgnore] public string UpdatedLabel => LastUpdated is null ? LocalizationService.Get("stage.update.none") : LocalizationService.Get("stage.updated", LastUpdated);
     [JsonIgnore] public string VersionLabel => string.IsNullOrWhiteSpace(Version) ? LocalizationService.Get("stage.version.none") : LocalizationService.Get("stage.version", Version);
     [JsonIgnore] public string FavoriteLabel => IsFavorite ? "★" : "☆";
-    [JsonIgnore] public string FileCountLabel => LocalizationService.Get("stage.files", Files.Count);
+    [JsonIgnore] public string FileCountLabel => IsInstallable ? LocalizationService.Get("stage.files", Files.Count) : LocalizationService.Get("stage.qualification.files", UnqualifiedFiles.Count);
     public IEnumerable<StageFile> StageFiles => Files.Where(f => !f.Shared);
     public IEnumerable<StageFile> SharedFiles => Files.Where(f => f.Shared);
-    public string Details => $"Ajouté : {DateAdded:g}  ·  {State}" + (DateInstalled is null ? "" : $"  ·  Installé : {DateInstalled:g}") + (LastUpdated is null ? "" : $"  ·  Modifié : {LastUpdated:g}") + (Version is null ? "" : $"  ·  {Version}") + $"\n{Files.Count} fichiers Unreal · archive : {Path.GetFileName(ArchivePath)}" + (string.IsNullOrWhiteSpace(CatalogWarning) ? "" : $"\n{CatalogWarning}");
+    public string Details => $"Ajouté : {DateAdded:g}  ·  {State}" + (DateInstalled is null ? "" : $"  ·  Installé : {DateInstalled:g}") + (LastUpdated is null ? "" : $"  ·  Modifié : {LastUpdated:g}") + (Version is null ? "" : $"  ·  {Version}") + $"\n{(IsInstallable ? Files.Count : UnqualifiedFiles.Count)} fichiers Unreal · archive : {Path.GetFileName(ArchivePath)}" + (string.IsNullOrWhiteSpace(DisplayWarning) ? "" : $"\n{DisplayWarning}");
 }

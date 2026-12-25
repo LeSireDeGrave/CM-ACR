@@ -77,6 +77,7 @@ public static class StageInstallService
     {
         try
         {
+            if (!package.IsInstallable) return new(false, package.CatalogWarning ?? "Archive à qualifier; aucune installation autorisée.");
             if (ProcessIsRunning()) return new(false, "Ferme Assetto Corsa Rally avant d’installer une spéciale.");
             if (!Directory.Exists(modsRoot)) return new(false, "Le dossier ~mods détecté n’existe plus.");
             if (Directory.Exists(package.DisabledDirectory) || Directory.Exists(DisabledDir(package, modsRoot))) return new(false, "Cette spéciale est désactivée. Utilise Activer pour la remettre dans ACR.");
@@ -160,6 +161,7 @@ public static class StageInstallService
 
     public static async Task<StageInstallResult> ReinstallAsync(StagePackage package, string modsRoot, CancellationToken token = default)
     {
+        if (!package.IsInstallable) return new(false, package.CatalogWarning ?? "Archive à qualifier; aucune réinstallation autorisée.");
         if (ProcessIsRunning()) return new(false, "Ferme Assetto Corsa Rally avant de réinstaller une spéciale.");
         if (Directory.Exists(package.DisabledDirectory)) return new(false, "Cette spéciale est désactivée. Active-la avant de demander une réinstallation.");
         return await InstallAsync(package, modsRoot, token);
@@ -169,6 +171,7 @@ public static class StageInstallService
     {
         try
         {
+            if (!package.IsInstallable) return new(false, package.CatalogWarning ?? "Archive à qualifier; aucune désactivation autorisée.");
             if (ProcessIsRunning()) return new(false, "Ferme Assetto Corsa Rally avant de désactiver une spéciale.");
             var stagePaths = new Dictionary<StageFile, string>();
             foreach (var file in package.StageFiles)
@@ -223,6 +226,7 @@ public static class StageInstallService
     {
         try
         {
+            if (!package.IsInstallable) return new(false, package.CatalogWarning ?? "Archive à qualifier; aucune activation autorisée.");
             if (ProcessIsRunning()) return new(false, "Ferme Assetto Corsa Rally avant d’activer une spéciale.");
             var expectedDisabled = DisabledDir(package, modsRoot);
             var disabled = !string.IsNullOrWhiteSpace(package.DisabledDirectory) && Full(package.DisabledDirectory).Equals(Full(expectedDisabled), StringComparison.OrdinalIgnoreCase)
@@ -287,6 +291,7 @@ public static class StageInstallService
     {
         try
         {
+            if (!package.IsInstallable) return new(false, package.CatalogWarning ?? "Archive à qualifier; aucune désinstallation autorisée.");
             if (ProcessIsRunning()) return new(false, "Ferme Assetto Corsa Rally avant de désinstaller une spéciale.");
             var expectedDisabled = DisabledDir(package, modsRoot);
             var safeInstallDirectory = !string.IsNullOrWhiteSpace(package.InstallDirectory) && IsInside(package.InstallDirectory, modsRoot) ? package.InstallDirectory : null;

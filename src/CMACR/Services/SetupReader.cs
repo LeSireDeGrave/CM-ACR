@@ -18,9 +18,12 @@ public static class SetupReader
             if (string.IsNullOrWhiteSpace(exporter) && root.TryGetProperty("ExportedBy", out var rootExporter)) exporter = rootExporter.GetString() ?? "";
             result.Add(new(Get("CarName"), Get("FriendlyCarName"), Get("UserDefinedName"), string.IsNullOrWhiteSpace(playerName) ? exporter : playerName, Get("Surface"), Get("StageName"), Get("GameVersion"), root.TryGetProperty("ExportedAt", out var date) ? date.ToString() : "", Path.GetFileName(path), item.GetRawText())
             {
-                AuthorIsExporter = string.IsNullOrWhiteSpace(playerName) && !string.IsNullOrWhiteSpace(exporter)
+                AuthorIsExporter = string.IsNullOrWhiteSpace(playerName) && !string.IsNullOrWhiteSpace(exporter),
+                NotebookId = SetupNotebookService.CreateId(Get("CarName"), Get("UserDefinedName"), Get("StageName"), Get("Surface"), Get("GameVersion"), item.GetRawText()),
+                SourceRootJson = root.GetRawText()
             });
         }
+        foreach (var item in result) SetupNotebookService.Apply(item);
         return result;
     }
 }

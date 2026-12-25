@@ -59,11 +59,21 @@ public static class LiveryLibraryService
             }
             catch { package.State = "modified"; }
         }
-        var discovered = installed.Where(path => !managed.Any(x => x.Name.Equals(Path.GetFileName(path), StringComparison.OrdinalIgnoreCase))).Select(path => new LiveryPackage
-        {
-            Id = "external:" + carId + ":" + Path.GetFileName(path), CarId = carId, Name = Path.GetFileName(path), LibraryPath = "", InstalledPath = path,
-            Sha256 = SafeDirectoryHash(path), IsManaged = false, DateAdded = null, DateInstalled = null, State = "installed"
-        }).ToList();
+        var discovered = installed.Where(path => !managed.Any(x => x.Name.Equals(Path.GetFileName(path), StringComparison.OrdinalIgnoreCase)))
+            .Select(path =>
+            {
+                try
+                {
+                    ValidateLiveryDirectory(path);
+                    var hash = HashDirectory(path);
+                    return string.IsNullOrWhiteSpace(hash) ? null : new LiveryPackage
+                    {
+                        Id = "external:" + carId + ":" + Path.GetFileName(path), CarId = carId, Name = Path.GetFileName(path), LibraryPath = "", InstalledPath = path,
+                        Sha256 = hash, IsManaged = false, DateAdded = null, DateInstalled = null, State = "installed"
+                    };
+                }
+                catch { return null; }
+            }).Where(x => x is not null).Cast<LiveryPackage>().ToList();
         Save(catalog);
         return managed.Concat(discovered).OrderByDescending(x => x.DateAdded ?? DateTime.MinValue).ThenBy(x => x.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
     }
@@ -74,29 +84,125 @@ public static class LiveryLibraryService
         package.IsFavorite = !package.IsFavorite; Save(Load().Select(x => x.Id == package.Id ? package : x));
     }
 
+    public static async Task<LiveryPackage> UninstallAsync(LiveryPackage package, string gameLiveryRoot, CancellationToken token = default)
+    {
+        if (!package.IsManaged) package = await SaveExistingToLibraryAsync(package, gameLiveryRoot, token);
+        Uninstall(package, gameLiveryRoot);
+        return package;
+    }
+
+    public static async Task<LiveryPackage> SaveExistingToLibraryAsync(LiveryPackage package, string gameLiveryRoot, CancellationToken token = default)
+    {
+        if (package.IsManaged) return package;
+        EnsureGameClosed();
+        var source = ResolveInstalledPath(package, gameLiveryRoot);
+        if (!Directory.Exists(source)) throw new DirectoryNotFoundException("The selected ACR livery is no longer installed.");
+        ValidateLiveryDirectory(source);
+        var sourceHash = HashDirectory(source);
+        if (string.IsNullOrWhiteSpace(sourceHash) || !sourceHash.Equals(package.Sha256, StringComparison.OrdinalIgnoreCase)) throw new IOException("The selected livery changed after it was detected. Its files were preserved.");
+
+        var catalog = Load();
+        var duplicate = catalog.FirstOrDefault(x => x.CarId.Equals(package.CarId, StringComparison.OrdinalIgnoreCase) && x.Name.Equals(package.Name, StringComparison.OrdinalIgnoreCase));
+        if (duplicate is not null && duplicate.Id != package.Id)
+        {
+            if (!duplicate.Sha256.Equals(sourceHash, StringComparison.OrdinalIgnoreCase)) throw new IOException("A different CM-ACR library livery already uses this vehicle and name. It was preserved.");
+            package = duplicate;
+        }
+        var destination = ResolveLibraryPath(package.CarId, package.Name);
+        Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
+        if (Directory.Exists(destination))
+        {
+            if (!HashDirectory(destination).Equals(sourceHash, StringComparison.OrdinalIgnoreCase)) throw new IOException("Different content already uses this CM-ACR library path. It was preserved.");
+        }
+        else
+        {
+            var staging = destination + ".incoming-" + Guid.NewGuid().ToString("N");
+            try
+            {
+                await CopyDirectoryAsync(source, staging, token);
+                if (!HashDirectory(staging).Equals(sourceHash, StringComparison.OrdinalIgnoreCase) || !HashDirectory(source).Equals(sourceHash, StringComparison.OrdinalIgnoreCase))
+                    throw new IOException("The selected livery changed while its library copy was being made. The game files were preserved.");
+                Directory.Move(staging, destination);
+            }
+            finally { if (Directory.Exists(staging)) try { Directory.Delete(staging, true); } catch { } }
+        }
+
+        package.LibraryPath = destination; package.Sha256 = sourceHash; package.IsManaged = true; package.DateAdded ??= DateTime.Now;
+        package.ThumbnailPath = File.Exists(Path.Combine(destination, "icon.png")) ? Path.Combine(destination, "icon.png") : null;
+        package.InstalledPath = source; package.State = "installed";
+        var index = catalog.FindIndex(x => x.Id == package.Id);
+        if (index >= 0) catalog[index] = package; else catalog.Add(package);
+        Save(catalog);
+        return package;
+    }
+
     public static void Uninstall(LiveryPackage package, string gameLiveryRoot)
     {
         if (!package.IsManaged) throw new InvalidOperationException("This pre-existing ACR livery is not managed by CM-ACR and will be preserved.");
-        if (ProcessRunning("AssettoCorsaRally")) throw new InvalidOperationException("Close Assetto Corsa Rally before uninstalling a livery.");
+        EnsureGameClosed();
+        var expectedLibraryPath = ResolveLibraryPath(package.CarId, package.Name);
+        if (!Path.GetFullPath(package.LibraryPath).Equals(expectedLibraryPath, StringComparison.OrdinalIgnoreCase)) throw new IOException("The CM-ACR library path does not match the selected livery.");
         if (!Directory.Exists(package.LibraryPath) || !HashDirectory(package.LibraryPath).Equals(package.Sha256, StringComparison.OrdinalIgnoreCase)) throw new IOException("The CM-ACR library copy changed or is missing. The installed files were preserved.");
-        var target = Path.Combine(gameLiveryRoot, package.CarId, package.Name);
+        var target = ResolveInstalledPath(package, gameLiveryRoot);
         if (!Directory.Exists(target)) { package.State = "not-installed"; package.InstalledPath = null; Save(Load().Select(x => x.Id == package.Id ? package : x)); return; }
+        ValidateLiveryDirectory(target);
         if (!HashDirectory(target).Equals(package.Sha256, StringComparison.OrdinalIgnoreCase)) throw new IOException("The installed livery was changed outside CM-ACR. Its files were preserved.");
         Directory.Delete(target, true); package.State = "not-installed"; package.InstalledPath = null;
         Save(Load().Select(x => x.Id == package.Id ? package : x));
     }
 
-    public static void DeleteFromLibrary(LiveryPackage package, string gameLiveryRoot)
+    public static void DeletePermanently(LiveryPackage package, string gameLiveryRoot)
     {
-        if (!package.IsManaged) throw new InvalidOperationException("Pre-existing ACR liveries cannot be deleted from CM-ACR.");
-        var installed = Path.Combine(gameLiveryRoot, package.CarId, package.Name);
-        if (Directory.Exists(installed)) throw new InvalidOperationException("Uninstall the livery from ACR first; the installed copy is still present.");
-        if (Directory.Exists(package.LibraryPath))
+        EnsureGameClosed();
+        var installed = ResolveInstalledPath(package, gameLiveryRoot);
+        if (Directory.Exists(installed))
         {
-            if (!HashDirectory(package.LibraryPath).Equals(package.Sha256, StringComparison.OrdinalIgnoreCase)) throw new IOException("The CM-ACR library copy changed. It was preserved.");
-            Directory.Delete(package.LibraryPath, true);
+            ValidateLiveryDirectory(installed);
+            if (string.IsNullOrWhiteSpace(package.Sha256) || !HashDirectory(installed).Equals(package.Sha256, StringComparison.OrdinalIgnoreCase)) throw new IOException("The selected livery changed outside CM-ACR. Its files were preserved.");
         }
+        if (package.IsManaged && Directory.Exists(package.LibraryPath))
+        {
+            var expectedLibraryPath = ResolveLibraryPath(package.CarId, package.Name);
+            if (!Path.GetFullPath(package.LibraryPath).Equals(expectedLibraryPath, StringComparison.OrdinalIgnoreCase)) throw new IOException("The CM-ACR library path does not match the selected livery.");
+            ValidateLiveryDirectory(package.LibraryPath);
+            if (!HashDirectory(package.LibraryPath).Equals(package.Sha256, StringComparison.OrdinalIgnoreCase)) throw new IOException("The CM-ACR library copy changed. It was preserved.");
+        }
+        if (Directory.Exists(installed)) Directory.Delete(installed, true);
+        if (package.IsManaged && Directory.Exists(package.LibraryPath)) Directory.Delete(package.LibraryPath, true);
         Save(Load().Where(x => x.Id != package.Id));
+    }
+
+    static string ResolveInstalledPath(LiveryPackage package, string gameLiveryRoot)
+    {
+        if (string.IsNullOrWhiteSpace(package.CarId) || !Path.GetFileName(package.CarId).Equals(package.CarId, StringComparison.Ordinal) ||
+            string.IsNullOrWhiteSpace(package.Name) || !Path.GetFileName(package.Name).Equals(package.Name, StringComparison.Ordinal) || package.Name is "." or "..")
+            throw new InvalidDataException("The selected livery has an unsafe vehicle or folder name.");
+        var root = Path.GetFullPath(gameLiveryRoot);
+        var carRoot = Path.GetFullPath(Path.Combine(root, package.CarId));
+        if (!Path.GetDirectoryName(carRoot)!.Equals(root, StringComparison.OrdinalIgnoreCase)) throw new InvalidDataException("The selected vehicle path is outside the ACR livery folder.");
+        var target = Path.GetFullPath(Path.Combine(carRoot, package.Name));
+        if (!Path.GetDirectoryName(target)!.Equals(carRoot, StringComparison.OrdinalIgnoreCase)) throw new InvalidDataException("The selected livery path is outside its vehicle folder.");
+        if (!string.IsNullOrWhiteSpace(package.InstalledPath) && !Path.GetFullPath(package.InstalledPath).Equals(target, StringComparison.OrdinalIgnoreCase))
+            throw new InvalidDataException("The selected livery path changed after detection.");
+        return target;
+    }
+
+    static string ResolveLibraryPath(string carId, string name)
+    {
+        if (string.IsNullOrWhiteSpace(carId) || !Path.GetFileName(carId).Equals(carId, StringComparison.Ordinal) ||
+            string.IsNullOrWhiteSpace(name) || !Path.GetFileName(name).Equals(name, StringComparison.Ordinal) || name is "." or "..")
+            throw new InvalidDataException("The selected livery has an unsafe vehicle or folder name.");
+        var libraryRoot = Path.GetFullPath(Root);
+        var carRoot = Path.GetFullPath(Path.Combine(libraryRoot, carId));
+        if (!Path.GetDirectoryName(carRoot)!.Equals(libraryRoot, StringComparison.OrdinalIgnoreCase)) throw new InvalidDataException("The selected vehicle path is outside the CM-ACR library.");
+        var target = Path.GetFullPath(Path.Combine(carRoot, name));
+        if (!Path.GetDirectoryName(target)!.Equals(carRoot, StringComparison.OrdinalIgnoreCase)) throw new InvalidDataException("The selected livery path is outside its CM-ACR vehicle folder.");
+        return target;
+    }
+
+    static void EnsureGameClosed()
+    {
+        if (ProcessRunning("AssettoCorsaRally") || ProcessRunning("ACR-Win64-Shipping")) throw new InvalidOperationException("Close Assetto Corsa Rally before changing a livery.");
     }
 
     public static async Task<IReadOnlyList<LiveryPackage>> ImportAsync(IEnumerable<string> inputs, string? selectedCarId, IReadOnlyCollection<string> knownCars, string gameLiveryRoot, CancellationToken token = default)
@@ -159,7 +265,10 @@ public static class LiveryLibraryService
 
     public static async Task InstallAsync(LiveryPackage package, string gameLiveryRoot, CancellationToken token = default)
     {
-        if (ProcessRunning("AssettoCorsaRally") || ProcessRunning("ACR-Win64-Shipping")) throw new InvalidOperationException("Close Assetto Corsa Rally before installing a livery.");
+        EnsureGameClosed();
+        if (!package.IsManaged) throw new InvalidOperationException("Save the selected ACR livery to the CM-ACR library before installing it.");
+        var expectedLibraryPath = ResolveLibraryPath(package.CarId, package.Name);
+        if (!Path.GetFullPath(package.LibraryPath).Equals(expectedLibraryPath, StringComparison.OrdinalIgnoreCase)) throw new IOException("The CM-ACR library path does not match the selected livery.");
         if (!Directory.Exists(package.LibraryPath)) throw new DirectoryNotFoundException("The CM-ACR library copy is missing.");
         ValidateLiveryDirectory(package.LibraryPath);
         var carRoot = Path.Combine(gameLiveryRoot, package.CarId); Directory.CreateDirectory(carRoot);
@@ -185,7 +294,9 @@ public static class LiveryLibraryService
     public static async Task ReinstallAsync(LiveryPackage package, string gameLiveryRoot, CancellationToken token = default)
     {
         if (!package.IsManaged || !Directory.Exists(package.LibraryPath)) throw new DirectoryNotFoundException("The CM-ACR library copy is missing.");
-        if (ProcessRunning("AssettoCorsaRally")) throw new InvalidOperationException("Close Assetto Corsa Rally before reinstalling a livery.");
+        EnsureGameClosed();
+        var expectedLibraryPath = ResolveLibraryPath(package.CarId, package.Name);
+        if (!Path.GetFullPath(package.LibraryPath).Equals(expectedLibraryPath, StringComparison.OrdinalIgnoreCase)) throw new IOException("The CM-ACR library path does not match the selected livery.");
         ValidateLiveryDirectory(package.LibraryPath);
         var carRoot = Path.Combine(gameLiveryRoot, package.CarId); Directory.CreateDirectory(carRoot);
         EnsureFreeSpace(package.LibraryPath, carRoot);
@@ -278,7 +389,6 @@ public static class LiveryLibraryService
         }
         return Convert.ToHexString(hash.GetHashAndReset());
     }
-    static string SafeDirectoryHash(string path) { try { return HashDirectory(path); } catch { return ""; } }
     static async Task CopyDirectoryAsync(string source, string destination, CancellationToken token)
     {
         Directory.CreateDirectory(destination);

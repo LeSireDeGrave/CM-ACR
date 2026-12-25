@@ -19,6 +19,7 @@ public static class AcrSetupSaveReader
 
         var strings = ReadAsciiFStrings(bytes);
         var result = new List<SetupEntry>();
+        var occurrences = new Dictionary<string, int>(StringComparer.Ordinal);
         for (var i = 0; i < strings.Count; i++)
         {
             var version = strings[i].Value;
@@ -48,12 +49,17 @@ public static class AcrSetupSaveReader
                 GameVersion = version,
                 Properties = new Dictionary<string, string>()
             });
+            var identity = string.Join("\u001f", car, name, stage, surface, version);
+            occurrences.TryGetValue(identity, out var occurrence);
+            occurrences[identity] = occurrence + 1;
             result.Add(new SetupEntry(car, MainWindow.DisplayCarName(car), name, author, surface, stage, version, "", Path.GetFileName(path), raw)
             {
                 Origin = SetupOrigin.AcrPersonal,
-                DateAdded = DateTime.MinValue
+                DateAdded = DateTime.MinValue,
+                NotebookId = SetupNotebookService.CreateId(car, name, stage, surface, version, "acr-personal-occurrence-" + occurrence)
             });
         }
+        foreach (var item in result) SetupNotebookService.Apply(item);
         return result;
     }
 
