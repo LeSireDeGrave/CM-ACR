@@ -1,5 +1,5 @@
 #define AppName "CM-ACR"
-#define AppVersion "1.0.0"
+#define AppVersion "1.0.1"
 #define AppExeName "CM-ACR.exe"
 #define AppPublisher "Pilote X — N° 68"
 
@@ -21,8 +21,8 @@ ArchitecturesInstallIn64BitMode=x64os
 SetupIconFile=..\assets\cm-acr.ico
 UninstallDisplayIcon={app}\CM-ACR.exe
 LicenseFile=..\LICENSE
-OutputDir=..\artifacts\CM-ACR-V1.0.0
-OutputBaseFilename=CM-ACR-Setup-v1.0.0-win-x64
+OutputDir=..\artifacts\CM-ACR-V1.0.1
+OutputBaseFilename=CM-ACR-Setup-v1.0.1-win-x64
 Compression=lzma2/ultra64
 SolidCompression=yes
 WizardStyle=modern
@@ -30,9 +30,9 @@ UsePreviousAppDir=yes
 CloseApplications=yes
 RestartApplications=no
 Uninstallable=yes
-VersionInfoVersion=1.0.0.0
+VersionInfoVersion=1.0.1.0
 VersionInfoProductName=CM-ACR
-VersionInfoProductVersion=1.0.0
+VersionInfoProductVersion=1.0.1
 VersionInfoCompany=Pilote X
 VersionInfoDescription=Content Manager for Assetto Corsa Rally
 VersionInfoCopyright=Copyright (c) 2026 Pilote X
@@ -52,7 +52,7 @@ Name: "ko"; MessagesFile: "compiler:Languages\Korean.isl"
 Name: "desktopicon"; Description: "{cm:DesktopIconTask}"; GroupDescription: "{cm:ShortcutTasks}"; Flags: unchecked
 
 [Files]
-Source: "..\artifacts\CM-ACR-V1.0.0\CM-ACR.exe"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\artifacts\CM-ACR-1.0.1\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Icons]
 Name: "{group}\CM-ACR"; Filename: "{app}\{#AppExeName}"; WorkingDir: "{app}"

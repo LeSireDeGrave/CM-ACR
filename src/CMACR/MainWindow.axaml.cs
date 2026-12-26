@@ -52,6 +52,7 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent(); Items.ItemsSource = entries;
+        LocalizeStageFilters();
         AddHandler(KeyDownEvent, OnWindowKeyDown, Avalonia.Interactivity.RoutingStrategies.Tunnel);
         Title = LocalizationService.Get("window.title");
         LanguageItems.ItemsSource = languageOptions;
@@ -78,10 +79,21 @@ public partial class MainWindow : Window
         Title = LocalizationService.Get("window.title");
         LanguageButton.Content = $"🌐 {LocalizationService.Current.Code} ▾";
         RefreshLanguageMenu();
+        LocalizeStageFilters();
         RefreshSetupFilterOptions();
         if (page == "home") Greeting.Text = LocalizationService.Get("home.ready");
         if (page != "home") Show(page, "", "");
         RefreshStageView(); ApplySetupView(); RefreshVehicleView(); UpdateGameStatus(); UpdateStageDestination();
+    }
+    void LocalizeStageFilters()
+    {
+        void Set(ComboBox box, params string[] keys)
+        {
+            for (var i = 0; i < keys.Length && i < box.Items.Count; i++)
+                if (box.Items[i] is ComboBoxItem item) item.Content = LocalizationService.Get(keys[i]);
+        }
+        Set(StageFilter, "common.all", "stage.installed", "stage.notinstalled", "common.favorites", "stage.disabled");
+        Set(StageSort, "common.recent", "common.name", "stage.sort.install", "stage.sort.update");
     }
     void ToggleLanguageMenu(object? sender, Avalonia.Interactivity.RoutedEventArgs e) => LanguagePopup.IsOpen = !LanguagePopup.IsOpen;
     void ChooseLanguage(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
@@ -223,7 +235,7 @@ public partial class MainWindow : Window
     {
         try
         {
-            foreach (var package in StageLibraryService.RemoveUnsupportedFromCatalog().OrderByDescending(x => x.DateAdded)) stagePackages.Add(package);
+            foreach (var package in StageLibraryService.Load().OrderByDescending(x => x.DateAdded)) stagePackages.Add(package);
             if (stagePackages.Count == 0 && File.Exists(stageCatalogPath))
                 foreach (var path in JsonSerializer.Deserialize<List<string>>(File.ReadAllText(stageCatalogPath)) ?? [])
                     if (File.Exists(path)) try { var package = StageArchiveAnalyzer.Analyze(path); if (package.IsInstallable) stagePackages.Add(package); } catch { }
@@ -257,6 +269,26 @@ public partial class MainWindow : Window
         StageItems.ItemsSource = view.ToArray();
     }
     void StageViewChanged(object? sender, SelectionChangedEventArgs e) => RefreshStageView();
+    async void RefreshStages(object? sender, Avalonia.Interactivity.RoutedEventArgs e) => await RefreshStageStatesAsync();
+    async void VerifyStage(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
+    {
+        if (sender is not Control { DataContext: StagePackage package }) return;
+        await RunStageActionAsync(package, async () =>
+        {
+            await StageLibraryService.RefreshStateAsync(package, game.ModsPath);
+            return new StageInstallResult(package.State == "Installé", package.DisplayState);
+        });
+    }
+    async void RepairStage(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
+    {
+        if (sender is not Control { DataContext: StagePackage package } || game.ModsPath is null) return;
+        if (!await ConfirmStageActionAsync(package, LocalizationService.Get("stage.repair"), LocalizationService.Get("stage.repair"), LocalizationService.Get("stage.repair.confirm"))) return;
+        await RunStageActionAsync(package, () => StageInstallService.InstallAsync(package, game.ModsPath));
+    }
+    void OpenStageGameFolder(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
+    {
+        if (game.ModsPath is not null) OpenFolder(game.ModsPath, create: false);
+    }
     void SetupViewChanged(object? sender, SelectionChangedEventArgs e) => ApplySetupView();
     void RefreshSetupFilterOptions()
     {
@@ -1141,12 +1173,26 @@ public partial class MainWindow : Window
     async Task RunStageActionAsync(StagePackage package, Func<Task<StageInstallResult>> action, bool reinstall = false)
     {
         var previous = package.State;
-        package.State = "Opération en cours…"; RefreshStageView();
-        var result = await action();
+        StageInstallResult result;
+        try { result = await action(); }
+        catch (Exception ex) { result = new(false, ex.Message); }
         if (result.Success && (previous == "Non installé" || reinstall)) { package.DateInstalled = DateTime.Now; package.LastInstalled = DateTime.Now; }
-        if (game.ModsPath is not null) await StageLibraryService.RefreshStateAsync(package, game.ModsPath);
+        if (game.ModsPath is not null)
+            try { await StageLibraryService.RefreshStateAsync(package, game.ModsPath); }
+            catch { package.State = "État non vérifié"; }
         if (result.Success && package.State == "Non installé" && previous != "Non installé") package.DateInstalled = null;
         StageStatus.Text = LocalizationService.TranslateStageMessage(result.Message); DropStatus.Text = StageStatus.Text; SaveStageCatalog(); RefreshStageView();
+        if (!result.Success)
+        {
+            var dialog = CreateDialog(LocalizationService.Get("stage.manual.title"), 560);
+            var close = new Button { Content = LocalizationService.Get("common.close"), HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Right };
+            close.Click += (_, _) => dialog.Close();
+            SetDialogContent(dialog, new StackPanel { Spacing = 14, Children = {
+                new TextBlock { Text = package.Name, FontWeight = Avalonia.Media.FontWeight.Bold, TextWrapping = Avalonia.Media.TextWrapping.Wrap },
+                new TextBlock { Text = StageStatus.Text, TextWrapping = Avalonia.Media.TextWrapping.Wrap },
+                new TextBlock { Text = LocalizationService.Get("stage.error.hint"), TextWrapping = Avalonia.Media.TextWrapping.Wrap }, close } });
+            await dialog.ShowDialog(this);
+        }
     }
     async void InstallStage(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
     {
@@ -1169,6 +1215,8 @@ public partial class MainWindow : Window
         }
         if (package.IsInstallable)
         {
+            Add(LocalizationService.Get("stage.verify"), VerifyStage);
+            if (package.CanRepair) Add(LocalizationService.Get("stage.repair"), RepairStage);
             Add(LocalizationService.Get("stage.install.acr"), InstallStage);
             Add(LocalizationService.Get("stage.reinstall"), ReinstallStage);
             Add(LocalizationService.Get("common.activate"), ActivateStage);

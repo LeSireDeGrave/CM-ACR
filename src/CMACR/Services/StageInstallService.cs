@@ -29,6 +29,18 @@ public static class StageInstallService
 
     static string Full(string path) => Path.GetFullPath(path).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
     static bool IsInside(string path, string root) => Full(path).StartsWith(Full(root) + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase);
+    static void RejectLinkedDestination(string root, string destination)
+    {
+        if (!IsInside(destination, root)) throw new InvalidDataException("Destination hors du dossier ~mods.");
+        var current = Full(root);
+        if ((File.GetAttributes(current) & FileAttributes.ReparsePoint) != 0) throw new InvalidDataException("Le dossier ~mods est un lien.");
+        foreach (var segment in Path.GetRelativePath(current, destination).Split(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar))
+        {
+            current = Path.Combine(current, segment);
+            if (Directory.Exists(current) && (File.GetAttributes(current) & FileAttributes.ReparsePoint) != 0)
+                throw new InvalidDataException("Un dossier de destination est un lien.");
+        }
+    }
     static string DisabledRoot(string modsRoot) => Path.GetFullPath(Path.Combine(modsRoot, "..", "..", "..", "..", "ACR-Disabled-Mods"));
     static string DisabledDir(StagePackage package, string modsRoot) => Path.Combine(DisabledRoot(modsRoot), SafeId(package.Id));
     public static string GetDisabledDirectory(StagePackage package, string modsRoot) => DisabledDir(package, modsRoot);
@@ -57,15 +69,25 @@ public static class StageInstallService
         return found;
     }
 
-    static async Task ValidateArchiveAsync(StagePackage package, CancellationToken token)
+    internal static async Task ValidateArchiveAsync(StagePackage package, CancellationToken token)
     {
         if (!File.Exists(package.ArchivePath)) throw new FileNotFoundException("L’archive conservée dans la bibliothèque est introuvable.", package.ArchivePath);
+        // A legacy catalogue may list only part of an archive. Never use it as
+        // proof of a complete installation or as authority for moving files.
+        var current = StageArchiveAnalyzer.Analyze(package.ArchivePath);
+        if (!current.IsInstallable || current.Files.Count != package.Files.Count ||
+            current.Files.Any(actual => !package.Files.Any(saved =>
+                saved.Name.Equals(actual.Name, StringComparison.OrdinalIgnoreCase) &&
+                saved.ArchivePath.Replace('\\', '/').Equals(actual.ArchivePath.Replace('\\', '/'), StringComparison.OrdinalIgnoreCase) &&
+                saved.Size == actual.Size && saved.Shared == actual.Shared &&
+                saved.Sha256.Equals(actual.Sha256, StringComparison.OrdinalIgnoreCase))))
+            throw new InvalidDataException("Le manifeste du catalogue ne correspond pas à l'analyse complète de l'archive. Réimportez l'archive avant toute opération.");
         using var archive = ArchiveFactory.OpenArchive(package.ArchivePath);
-        var entries = archive.Entries.Where(x => !x.IsDirectory).ToDictionary(x => x.Key, StringComparer.OrdinalIgnoreCase);
+        var entries = archive.Entries.Where(x => !x.IsDirectory).ToDictionary(x => x.Key.Replace('\\', '/'), StringComparer.OrdinalIgnoreCase);
         foreach (var file in package.Files)
         {
             token.ThrowIfCancellationRequested();
-            if (!entries.TryGetValue(file.ArchivePath, out var entry)) throw new InvalidDataException("L’archive conservée ne contient plus le paquet analysé.");
+            if (!entries.TryGetValue(file.ArchivePath.Replace('\\', '/'), out var entry)) throw new InvalidDataException("L’archive conservée ne contient plus le paquet analysé.");
             using var input = entry.OpenEntryStream();
             var digest = Convert.ToHexString(SHA256.HashData(input));
             if (entry.Size != file.Size || !digest.Equals(file.Sha256, StringComparison.OrdinalIgnoreCase))
@@ -108,7 +130,9 @@ public static class StageInstallService
             var destination = package.InstallDirectory;
             if (string.IsNullOrWhiteSpace(destination) || !IsInside(destination, modsRoot)) destination = Path.Combine(modsRoot, SafeId(package.Id));
             destination = Full(destination);
+            RejectLinkedDestination(modsRoot, destination);
             Directory.CreateDirectory(destination);
+            RejectLinkedDestination(modsRoot, destination);
             var missing = package.Files.Where(f => !already.ContainsKey(f.Name)).ToArray();
             var needed = missing.Sum(f => f.Size);
             var drive = new DriveInfo(Path.GetPathRoot(destination)!);
@@ -120,11 +144,11 @@ public static class StageInstallService
             try
             {
                 using var archive = ArchiveFactory.OpenArchive(package.ArchivePath);
-                var entries = archive.Entries.Where(x => !x.IsDirectory).ToDictionary(x => x.Key, StringComparer.OrdinalIgnoreCase);
+                var entries = archive.Entries.Where(x => !x.IsDirectory).ToDictionary(x => x.Key.Replace('\\', '/'), StringComparer.OrdinalIgnoreCase);
                 foreach (var file in missing)
                 {
                     token.ThrowIfCancellationRequested();
-                    if (!entries.TryGetValue(file.ArchivePath, out var entry)) throw new InvalidDataException("Entrée absente de l’archive source.");
+                    if (!entries.TryGetValue(file.ArchivePath.Replace('\\', '/'), out var entry)) throw new InvalidDataException("Entrée absente de l’archive source.");
                     var stagedPath = Path.Combine(staging, file.Name);
                     await using (var input = entry.OpenEntryStream())
                     await using (var output = new FileStream(stagedPath, FileMode.CreateNew, FileAccess.Write, FileShare.None, 1024 * 1024, true))
@@ -141,13 +165,20 @@ public static class StageInstallService
                     File.Move(Path.Combine(staging, file.Name), target);
                     moved.Add(file);
                 }
+                foreach (var file in package.Files)
+                {
+                    var target = already.TryGetValue(file.Name, out var existing) ? existing : Path.Combine(destination, file.Name);
+                    if (!File.Exists(target) || new FileInfo(target).Length != file.Size ||
+                        !(await HashAsync(target, token)).Equals(file.Sha256, StringComparison.OrdinalIgnoreCase))
+                        throw new InvalidDataException($"Vérification finale échouée : {file.Name}");
+                }
             }
             catch
             {
                 foreach (var file in moved)
                 {
                     var target = Path.Combine(destination, file.Name);
-                    try { if (File.Exists(target) && (await HashAsync(target, token)).Equals(file.Sha256, StringComparison.OrdinalIgnoreCase)) File.Delete(target); } catch { }
+                    try { if (File.Exists(target) && (await HashAsync(target, CancellationToken.None)).Equals(file.Sha256, StringComparison.OrdinalIgnoreCase)) File.Delete(target); } catch { }
                 }
                 throw;
             }
@@ -173,6 +204,7 @@ public static class StageInstallService
         {
             if (!package.IsInstallable) return new(false, package.CatalogWarning ?? "Archive à qualifier; aucune désactivation autorisée.");
             if (ProcessIsRunning()) return new(false, "Ferme Assetto Corsa Rally avant de désactiver une spéciale.");
+            await ValidateArchiveAsync(package, token);
             var stagePaths = new Dictionary<StageFile, string>();
             foreach (var file in package.StageFiles)
             {
@@ -190,11 +222,8 @@ public static class StageInstallService
                 var matches = await FindExpectedAsync(modsRoot, shared, token);
                 if (matches.Count > 1) return new(false, $"Le registre partagé {shared.Name} est en doublon. Aucun fichier n’a été déplacé.");
                 if (matches.Count == 0) return new(false, $"Le registre partagé {shared.Name} est absent. Aucun fichier n’a été déplacé.");
-                var sharedPath = matches[0];
-                var sharedDir = Path.GetDirectoryName(sharedPath)!;
-                var packageStageNames = package.StageFiles.Select(x => x.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
-                var otherStagesBesideRegistry = EnumerateFiles(sharedDir).Any(p => Path.GetFileName(p).StartsWith("zz_acrmg_s_", StringComparison.OrdinalIgnoreCase) && !packageStageNames.Contains(Path.GetFileName(p)));
-                if (sharedDir.Equals(installDir, StringComparison.OrdinalIgnoreCase) && !otherStagesBesideRegistry) moves[shared] = sharedPath;
+                // Ownership cannot be established from neighbouring names.
+                // Keep shared resources in place for other managed or manual mods.
             }
             var disabled = DisabledDir(package, modsRoot);
             foreach (var (file, _) in moves)
@@ -228,6 +257,7 @@ public static class StageInstallService
         {
             if (!package.IsInstallable) return new(false, package.CatalogWarning ?? "Archive à qualifier; aucune activation autorisée.");
             if (ProcessIsRunning()) return new(false, "Ferme Assetto Corsa Rally avant d’activer une spéciale.");
+            await ValidateArchiveAsync(package, token);
             var expectedDisabled = DisabledDir(package, modsRoot);
             var disabled = !string.IsNullOrWhiteSpace(package.DisabledDirectory) && Full(package.DisabledDirectory).Equals(Full(expectedDisabled), StringComparison.OrdinalIgnoreCase)
                 ? package.DisabledDirectory : expectedDisabled;
@@ -293,6 +323,7 @@ public static class StageInstallService
         {
             if (!package.IsInstallable) return new(false, package.CatalogWarning ?? "Archive à qualifier; aucune désinstallation autorisée.");
             if (ProcessIsRunning()) return new(false, "Ferme Assetto Corsa Rally avant de désinstaller une spéciale.");
+            await ValidateArchiveAsync(package, token);
             var expectedDisabled = DisabledDir(package, modsRoot);
             var safeInstallDirectory = !string.IsNullOrWhiteSpace(package.InstallDirectory) && IsInside(package.InstallDirectory, modsRoot) ? package.InstallDirectory : null;
             var safeDisabledDirectory = !string.IsNullOrWhiteSpace(package.DisabledDirectory) && Full(package.DisabledDirectory).Equals(Full(expectedDisabled), StringComparison.OrdinalIgnoreCase) ? package.DisabledDirectory : expectedDisabled;
@@ -312,6 +343,8 @@ public static class StageInstallService
                     }
                 if (file.Shared)
                 {
+                    // A matching catalogue entry does not establish exclusive ownership.
+                    preserveShared = true;
                     foreach (var outside in EnumerateFiles(modsRoot).Where(p => Path.GetFileName(p).Equals(file.Name, StringComparison.OrdinalIgnoreCase)))
                     {
                         if (!(await HashAsync(outside, token)).Equals(file.Sha256, StringComparison.OrdinalIgnoreCase)) { preserveShared = true; continue; }

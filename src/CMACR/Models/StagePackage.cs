@@ -18,6 +18,7 @@ public sealed class StagePackage
         "Non installé" => LocalizationService.Get("state.notinstalled"),
         "Désactivé" => LocalizationService.Get("state.disabled"),
         "Fichiers manquants" => LocalizationService.Get("state.missing"),
+        "Modifié extérieurement" => LocalizationService.Get("livery.state.modified"),
         "Opération en cours…" => LocalizationService.Get("state.running"),
         "Dossier du jeu requis" => LocalizationService.Get("state.gamefolder"),
         _ when State.StartsWith("À qualifier", StringComparison.OrdinalIgnoreCase) => LocalizationService.Get("stage.qualification.state"),
@@ -40,6 +41,11 @@ public sealed class StagePackage
     public string QualificationCode { get; set; } = "ambiguous";
     public IReadOnlyList<string> UnqualifiedFiles { get; set; } = [];
     [JsonIgnore] public bool IsInstallable => Compatibility == "Compatible" && Files is { Count: > 0 };
+    [JsonIgnore] public bool CanInstall => IsInstallable && (State is "Non installé" or "Fichiers manquants");
+    [JsonIgnore] public bool CanRepair => IsInstallable && (State is "Installé" or "Fichiers manquants" or "Modifié extérieurement");
+    [JsonIgnore] public bool CanActivate => IsInstallable && State == "Désactivé";
+    [JsonIgnore] public bool CanDeactivate => IsInstallable && State == "Installé";
+    [JsonIgnore] public bool CanUninstall => IsInstallable && (State is "Installé" or "Désactivé" or "Fichiers manquants");
     [JsonIgnore] public string QualificationLabel => LocalizationService.Get("stage.qualification.files", UnqualifiedFiles.Count);
     [JsonIgnore] public string DisplayWarning => Compatibility == "À qualifier" ? LocalizationService.Get("stage.qualification." + QualificationCode) : CatalogWarning ?? "";
     [JsonIgnore] public bool HasDisplayWarning => !string.IsNullOrWhiteSpace(DisplayWarning);

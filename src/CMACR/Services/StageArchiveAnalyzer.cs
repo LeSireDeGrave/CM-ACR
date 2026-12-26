@@ -50,11 +50,20 @@ public static class StageArchiveAnalyzer
     {
         using var archive = ArchiveFactory.OpenArchive(path);
         var payloads = new List<Payload>();
+        var creditPayloads = new List<Payload>();
         long total = 0;
         foreach (var entry in archive.Entries.Where(x => !x.IsDirectory))
         {
             var safe = SafeKey(entry.Key);
             var ext = Path.GetExtension(safe);
+            if (safe.EndsWith(".CREDITS.md", StringComparison.OrdinalIgnoreCase))
+            {
+                if (entry.Size < 0 || entry.Size > 1024 * 1024 || (total += entry.Size) > MaxTotalBytes)
+                    throw new InvalidDataException("Taille des crédits hors limites.");
+                using var creditStream = entry.OpenEntryStream();
+                creditPayloads.Add(new(safe, TargetName(safe), ext, entry.Size, Convert.ToHexString(SHA256.HashData(creditStream))));
+                continue;
+            }
             if (!UnrealExtensions.Contains(ext)) continue;
             if (entry.Size < 0 || entry.Size > MaxEntryBytes || (total += entry.Size) > MaxTotalBytes)
                 throw new InvalidDataException("Taille d’archive hors limites.");
@@ -66,11 +75,11 @@ public static class StageArchiveAnalyzer
         return BuildPackage(path, payloads, key =>
         {
             using var current = ArchiveFactory.OpenArchive(path);
-            var item = current.Entries.FirstOrDefault(e => !e.IsDirectory && e.Key.Equals(key, StringComparison.OrdinalIgnoreCase));
+            var item = current.Entries.FirstOrDefault(e => !e.IsDirectory && e.Key.Replace('\\', '/').Equals(key.Replace('\\', '/'), StringComparison.OrdinalIgnoreCase));
             if (item is null) return null;
             using var stream = item.OpenEntryStream(); using var reader = new StreamReader(stream, Encoding.UTF8, true);
             return reader.ReadToEnd();
-        }, rootName);
+        }, rootName, creditPayloads);
     }
 
     /// <summary>Snapshots recognized Unreal payloads to a CM-ACR-owned ZIP, excluding all scripts and installers.</summary>
@@ -99,7 +108,7 @@ public static class StageArchiveAnalyzer
         catch { try { File.Delete(snapshotPath); } catch { } throw; }
     }
 
-    static StagePackage BuildPackage(string sourcePath, IReadOnlyList<Payload> payloads, Func<string, string?> readText, string? rootName)
+    static StagePackage BuildPackage(string sourcePath, IReadOnlyList<Payload> payloads, Func<string, string?> readText, string? rootName, IReadOnlyList<Payload> creditPayloads)
     {
         if (payloads.Count == 0) return Unqualified(sourcePath, payloads, rootName, "not-stage");
         var groups = payloads.GroupBy(x => x.ArchivePath[..x.ArchivePath.LastIndexOf('.')], StringComparer.OrdinalIgnoreCase).ToArray();
@@ -125,7 +134,10 @@ public static class StageArchiveAnalyzer
         }
 
         var selectedGroups = stageGroups.Concat(extras).ToArray();
-        var selected = selectedGroups.SelectMany(x => x).ToArray();
+        var selectedUnreal = selectedGroups.SelectMany(x => x).ToArray();
+        var stageStems = stageGroups.Select(g => Path.GetFileNameWithoutExtension(g.First().TargetName)).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var creditsForStages = creditPayloads.Where(c => stageStems.Contains(c.TargetName[..^".CREDITS.md".Length])).ToArray();
+        var selected = selectedUnreal.Concat(creditsForStages).ToArray();
         if (selected.Select(x => x.TargetName).Distinct(StringComparer.OrdinalIgnoreCase).Count() != selected.Length)
             return Unqualified(sourcePath, payloads, rootName, "conflict");
 
@@ -133,8 +145,7 @@ public static class StageArchiveAnalyzer
         var stagePayloads = stageGroups.SelectMany(g => g).ToHashSet();
         var stageId = stageIds.Length == 1 ? stageIds[0] : "bundle_" + Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(string.Join("|", stageIds))))[..16].ToLowerInvariant();
         var root = rootName ?? Path.GetFileNameWithoutExtension(sourcePath);
-        var creditsItem = FindCredits(sourcePath);
-        var credits = creditsItem is null ? null : readText(creditsItem);
+        var credits = string.Join("\n\n", creditsForStages.Select(c => readText(c.ArchivePath)).Where(c => c is not null));
         var stageLabels = stageIds.Select(id => id.Replace("zz_acrmg_s_", "", StringComparison.OrdinalIgnoreCase).Replace("acrb_s_", "", StringComparison.OrdinalIgnoreCase).Replace('_', ' ')).ToArray();
         var display = stageIds.Length == 1 ? root + " · " + stageLabels[0] : root + " · " + string.Join(" + ", stageLabels);
         if (!string.IsNullOrWhiteSpace(credits))
@@ -148,7 +159,7 @@ public static class StageArchiveAnalyzer
             var marker = "ACR Map Generator "; var index = credits.IndexOf(marker, StringComparison.OrdinalIgnoreCase);
             if (index >= 0) version = credits[(index + marker.Length)..].Split([' ', '\r', '\n', '-', '—'], StringSplitOptions.RemoveEmptyEntries).FirstOrDefault();
         }
-        var files = selected.Select(x => new StageFile(x.TargetName, x.Size, x.ArchivePath, !stagePayloads.Contains(x), x.Hash)).ToArray();
+        var files = selected.Select(x => new StageFile(x.TargetName, x.Size, x.ArchivePath, !stagePayloads.Contains(x) && !creditsForStages.Contains(x), x.Hash)).ToArray();
         return new() { Id = stageId, Name = display, ArchivePath = Path.GetFullPath(sourcePath), OriginalPath = Path.GetFullPath(sourcePath), ArchiveRoot = root, Files = files, Credits = credits, Version = version, LastUpdated = File.GetLastWriteTime(sourcePath) };
     }
 
